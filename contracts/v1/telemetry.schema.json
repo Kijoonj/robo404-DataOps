@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "telemetry",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "run_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "frame_id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "simulation_timestamp": {
+      "type": "number",
+      "minimum": 0
+    },
+    "x_m": {
+      "type": "number"
+    },
+    "y_m": {
+      "type": "number"
+    },
+    "z_m": {
+      "type": "number"
+    },
+    "yaw_deg": {
+      "type": "number"
+    },
+    "speed_mps": {
+      "type": "number",
+      "minimum": 0
+    },
+    "throttle": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "brake": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "steer": {
+      "type": "number",
+      "minimum": -1,
+      "maximum": 1
+    }
+  },
+  "required": [
+    "schema_version",
+    "run_id",
+    "frame_id",
+    "simulation_timestamp",
+    "x_m",
+    "y_m",
+    "z_m",
+    "yaw_deg",
+    "speed_mps",
+    "throttle",
+    "brake",
+    "steer"
+  ],
+  "additionalProperties": false
+}

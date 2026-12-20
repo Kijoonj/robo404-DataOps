@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0.0",
+  "run_id": "22222222-2222-4222-8222-222222222222",
+  "scenario": {
+    "scenario_id": "stop_straight.v1",
+    "map": "Town03",
+    "weather": "ClearNoon",
+    "spawn_x_m": 0,
+    "spawn_y_m": 0,
+    "spawn_z_m": 0,
+    "spawn_yaw_deg": 0,
+    "vehicle_blueprint": "vehicle.tesla.model3",
+    "initial_speed_mps": 4,
+    "target_distance_m": 4,
+    "fixed_delta_seconds": 0.1,
+    "frame_count": 21,
+    "rgb_stride": 5
+  },
+  "agent_version": "stop-v1",
+  "brake_start_distance_m": 4,
+  "carla_version": "0.9.16",
+  "git_commit": "0000000000000000000000000000000000000000",
+  "random_seed": 42,
+  "first_frame_id": 300,
+  "started_at_utc": "2026-12-01T00:01:00Z",
+  "source": "synthetic",
+  "request_id": "33333333-3333-4333-8333-333333333333"
+}

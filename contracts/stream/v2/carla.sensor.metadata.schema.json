@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "carla.sensor.metadata",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "run_id",
+    "frame_id",
+    "simulation_timestamp",
+    "sensor_id",
+    "object_key",
+    "size_bytes",
+    "sha256",
+    "vehicle_id",
+    "produced_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "2.0.0"
+    },
+    "run_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "frame_id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "simulation_timestamp": {
+      "type": "number",
+      "minimum": 0
+    },
+    "sensor_id": {
+      "const": "rgb_front"
+    },
+    "object_key": {
+      "type": "string",
+      "pattern": "^rgb/[0-9]+\\.png$"
+    },
+    "size_bytes": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "vehicle_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]+$"
+    },
+    "produced_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    }
+  },
+  "additionalProperties": false
+}

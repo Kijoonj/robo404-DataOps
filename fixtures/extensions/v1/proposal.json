@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0.0",
+  "baseline_run_id": "11111111-1111-4111-8111-111111111111",
+  "request_id": "33333333-3333-4333-8333-333333333333",
+  "policy_version": "early_brake.v1",
+  "trigger_event_id": "hard_brake-106",
+  "old_distance_m": 2,
+  "new_distance_m": 4,
+  "required_decel_mps2": 4,
+  "target_decel_mps2": 2,
+  "brake_speed_mps": 4,
+  "brake_remaining_m": 2
+}

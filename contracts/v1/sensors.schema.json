@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "sensors",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "run_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "frame_id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "simulation_timestamp": {
+      "type": "number",
+      "minimum": 0
+    },
+    "sensor_id": {
+      "const": "rgb_front"
+    },
+    "object_key": {
+      "type": "string",
+      "pattern": "^rgb/[0-9]+\\.png$"
+    },
+    "size_bytes": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "required": [
+    "schema_version",
+    "run_id",
+    "frame_id",
+    "simulation_timestamp",
+    "sensor_id",
+    "object_key",
+    "size_bytes",
+    "sha256"
+  ],
+  "additionalProperties": false
+}

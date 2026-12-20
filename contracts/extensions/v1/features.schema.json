@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "features",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "run_id",
+    "frame_id",
+    "elapsed_s",
+    "progress_m",
+    "remaining_m",
+    "jerk_mps3",
+    "brake_on",
+    "brake_onset"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "run_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "frame_id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "elapsed_s": {
+      "type": "number",
+      "minimum": 0
+    },
+    "progress_m": {
+      "type": "number"
+    },
+    "remaining_m": {
+      "type": "number"
+    },
+    "jerk_mps3": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "brake_on": {
+      "type": "boolean"
+    },
+    "brake_onset": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

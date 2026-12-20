@@ -1,0 +1,284 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "carla.run.lifecycle",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "run_id",
+        "vehicle_id",
+        "produced_at",
+        "state",
+        "metadata"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "2.0.0"
+        },
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "vehicle_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "produced_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "state": {
+          "const": "started"
+        },
+        "metadata": {
+          "type": "object",
+          "required": [
+            "schema_version",
+            "run_id",
+            "scenario",
+            "agent_version",
+            "brake_start_distance_m",
+            "carla_version",
+            "git_commit",
+            "random_seed",
+            "first_frame_id",
+            "started_at_utc",
+            "source",
+            "request_id"
+          ],
+          "properties": {
+            "schema_version": {
+              "const": "1.0.0"
+            },
+            "run_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "scenario": {
+              "type": "object",
+              "properties": {
+                "scenario_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "map": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "weather": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "spawn_x_m": {
+                  "type": "number"
+                },
+                "spawn_y_m": {
+                  "type": "number"
+                },
+                "spawn_z_m": {
+                  "type": "number"
+                },
+                "spawn_yaw_deg": {
+                  "type": "number"
+                },
+                "vehicle_blueprint": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "initial_speed_mps": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "target_distance_m": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "fixed_delta_seconds": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "frame_count": {
+                  "type": "integer",
+                  "minimum": 2
+                },
+                "rgb_stride": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "scenario_id",
+                "map",
+                "weather",
+                "spawn_x_m",
+                "spawn_y_m",
+                "spawn_z_m",
+                "spawn_yaw_deg",
+                "vehicle_blueprint",
+                "initial_speed_mps",
+                "target_distance_m",
+                "fixed_delta_seconds",
+                "frame_count",
+                "rgb_stride"
+              ],
+              "additionalProperties": false
+            },
+            "agent_version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "brake_start_distance_m": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "carla_version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "git_commit": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{40}$"
+            },
+            "random_seed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "first_frame_id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "started_at_utc": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "Z$"
+            },
+            "source": {
+              "enum": [
+                "synthetic",
+                "carla"
+              ]
+            },
+            "request_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "run_id",
+        "vehicle_id",
+        "produced_at",
+        "state",
+        "telemetry_count",
+        "rgb_count",
+        "sensor_event_count",
+        "reason"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "2.0.0"
+        },
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "vehicle_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "produced_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "state": {
+          "const": "finished"
+        },
+        "telemetry_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rgb_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sensor_event_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reason": {
+          "const": null
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "run_id",
+        "vehicle_id",
+        "produced_at",
+        "state",
+        "telemetry_count",
+        "rgb_count",
+        "sensor_event_count",
+        "reason"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "2.0.0"
+        },
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "vehicle_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "produced_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "state": {
+          "const": "failed"
+        },
+        "telemetry_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rgb_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sensor_event_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "schema_version": "1.0.0",
+  "run_id": "22222222-2222-4222-8222-222222222222",
+  "rule_version": "hard_brake.v1",
+  "hard_brake_count": 0,
+  "stop_error_m": 0,
+  "final_speed_mps": 0
+}

@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "profile",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "run_id",
+    "rule_version",
+    "peak_decel_mps2",
+    "peak_abs_jerk_mps3",
+    "first_brake_s",
+    "first_brake_remaining_m",
+    "hard_brake_s"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "run_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "rule_version": {
+      "const": "hard_brake.v1"
+    },
+    "peak_decel_mps2": {
+      "type": "number",
+      "minimum": 0
+    },
+    "peak_abs_jerk_mps3": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "first_brake_s": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "first_brake_remaining_m": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "hard_brake_s": {
+      "type": "number",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false
+}

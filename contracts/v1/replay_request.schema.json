@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "replay_request",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "request_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "baseline_run_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "trigger_event_id": {
+      "type": "string",
+      "pattern": "^hard_brake-[0-9]+$"
+    },
+    "agent_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "brake_start_distance_m": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    }
+  },
+  "required": [
+    "schema_version",
+    "request_id",
+    "baseline_run_id",
+    "trigger_event_id",
+    "agent_version",
+    "brake_start_distance_m"
+  ],
+  "additionalProperties": false
+}

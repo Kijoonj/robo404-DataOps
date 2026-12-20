@@ -1,169 +1,48 @@
-# ROBO404 DataOps — CARLA 공통 개발 환경
+# ROBO404 DataOps · 개발 명세 4판 · Spark
 
-각자 PC에서 CARLA를 실행하고, 같은 map·날씨·timestep·차량·센서 규격으로 개발하기 위한 저장소입니다.
-아래 순서대로 진행하면 Python 환경 설치와 CARLA 연결, 공통 월드 설정을 확인할 수 있습니다.
-공통 환경 설정을 마치면, 그 뒤에 주행 로직과 데이터 수집 코드를 작성해보며 환경을 익히시면 됩니다.
+**주행 중에 급제동을 감지하고, 종료 후 원본으로 검증해 다음 실험을 정한다.** CARLA 또는 Mock Producer에서 발생한 메시지를 Kafka로 전달한다. 네 파트 모두 Spark Structured Streaming과 PySpark 배치를 사용한다. 원본 저장과 실시간 처리는 병렬이다. 파일은 재현 실험과 마감 검증에 사용한다.
 
-## 구조
+[Spark 공통 실행 규격](docs/SPARK.md) · [공통 구현 규격](docs/IMPLEMENTATION.md) · [7개 토픽과 데이터 계약](contracts/stream/README.md) · [최종 파일 계약](contracts/README.md) · [발표 리허설](docs/DEMO.md)
 
-```text
-robo404-dataops/
-├── config/           # 팀 공통 simulation·sensor 규격
-├── scripts/          # 설정 로딩과 환경·연결·월드 검증
-├── tests/            # 오프라인 테스트
-├── docs/             # 추가 안내
-├── requirements.txt
-├── .gitignore
-└── README.md
+## 담당과 시작점
+
+아래 표에서 본인 파트의 `SPEC.md`를 열고 담당 모듈을 구현한다. 다른 파트가 준비되기 전에는 표의 독립 입력으로 테스트한다.
+
+| 담당 | 주행 중 | 종료 후 | 독립 입력 |
+|---|---|---|---|
+| [CARLA 담당](simulation/SPEC.md) | tick 발행, 비동기 RGB 업로드 | 종료 통지와 새 설정 재실행 | python -m mock_producer |
+| [1 · 수집·저장](ingestion/SPEC.md) | Kafka·MinIO·Prometheus 구성, Spark 원본 보존 | 해시 검증과 원본 마감 | baseline.jsonl |
+| [2 · 실시간 변환](processing/SPEC.md) | Spark 프레임 정렬, 센서 조인, 가속도·5초 창 | 품질 대조와 Parquet | baseline.jsonl, candidate.jsonl |
+| [3 · 분석·시각화](analytics/SPEC.md) | Spark 급제동 탐지, PostgreSQL·Grafana | 사건 확정과 정정 | baseline-features.jsonl, events.jsonl |
+| [4 · Flywheel](flywheel/SPEC.md) | Spark로 상태·지연 추적 | 검증 조율, 설정 제안과 Spark SQL 회귀 평가 | events.jsonl, 기존 gold 예제 |
+
+[스트림 예제](fixtures/stream/v2/)는 고정 ID와 시각을 써서 단계별 결과를 비교한다. [기존 파일 예제](fixtures/v1/)와 [확장 예제](fixtures/extensions/v1/)는 최종 계산의 정답이다. 합성 RGB는 1×1 테스트 이미지다. 실제 측정과 구별한다.
+
+**구현 상태**는 오프라인 Mock과 합성 입력, 토픽별 스키마, 미리보기·계약 테스트, Spark 공통 Kafka 쿼리 생성 함수까지다. Kafka 발행 어댑터, Compose 인프라, CARLA 실행, Spark 상시 서비스, Prometheus·Grafana 및 업무별 배치 처리 함수는 각 파트의 구현 대상이다.
+
+## 테스트용 Mock 입력
+
+Python 3.9 이상에서 프로젝트 루트를 열고 실행한다. 환경에 따라 python을 python3 또는 py로 바꾼다.
+
+```bash
+python -m mock_producer --rate 20
+python -m mock_producer --scenario candidate --speed 10
+python -m mock_producer --fault reorder --fast
+python -m mock_producer --fault delay-rgb --fast
 ```
 
+표준 출력에 한 줄씩 Kafka의 topic, key, value를 재현한다. 기본 합성 주행은 시작 1건, 차량 상태 21건, 이미지 참조 5건, 종료 1건이다. 정상 입력은 10Hz 시뮬레이션을 재현하며 --rate는 벽시계 발행 속도만 바꾼다. --speed는 추가 배속, --fast는 대기 생략이다. --fault는 duplicate, drop, reorder, late, delay-rgb, failed 중 하나다. 기본값은 none이다.
 
-## 1. CARLA 다운로드 및 서버 실행
+매 실행마다 새 run_id를 발급한다. 동일 ID 재전송은 저장한 JSONL을 그대로 재생한다. 변경 주행의 기본 request_id는 과거 예제 값이다. 새 실험과 연결할 때는 --scenario candidate --request-id 뒤에 실제 요청 UUID를 지정한다. 이 Mock은 미리 만든 주행을 재생하며 임의의 설정에서 새로운 물리 결과를 계산하지 않는다.
 
-이미 CARLA 0.9.16을 설치했다면 다운로드는 건너뛰고 서버를 실행합니다.
+## 테스트
 
-1. [공식 CARLA 0.9.16 release](https://github.com/carla-simulator/carla/releases/tag/0.9.16)에서 Windows 패키지를 다운로드합니다.
-2. 예를 들어 `C:\CARLA_0.9.16`에 압축을 해제합니다. CARLA는 이 저장소 밖에 설치합니다.
-3. 해당 폴더의 `CarlaUE4.exe`를 실행하거나 PowerShell에서 실행합니다.
-
-```powershell
-cd C:\CARLA_0.9.16
-.\CarlaUE4.exe
+```bash
+python -m pip install -r requirements-contracts.txt
+python -m unittest discover -v
+python -m tools.prepare --root work/inputs
 ```
 
+`tools.prepare`는 파일 검증용 입력을 한 번 복사하고 기존 경로를 덮어쓰지 않는다. 실시간 통합 시연은 비어 있는 새 작업 루트에서 시작한다. 팀원 1~4는 구현 후 `python -m tools.acceptance processing`처럼 모듈명을 지정해 파일 결과도 검증한다. 미구현 함수는 Pending implementation으로 끝난다.
 
-## 2. Python 가상환경 생성 및 의존성 설치
-
-```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-`.venv`는 각자 PC에서 만듭니다. 다른 사람의 가상환경을 복사하지 않습니다.
-이미 `.venv`가 있다면 아래 명령으로 Python 3.11인지 확인하고 맞는 환경을 재사용합니다.
-
-```powershell
-.\.venv\Scripts\python.exe --version
-```
-
-현재 설치하는 패키지는 `carla==0.9.16`, `PyYAML==6.0.3`입니다.
-명령에서 `.venv`의 Python을 직접 호출하므로 별도로 가상환경을 activate할 필요는 없습니다.
-
-
-
-## 3. CARLA 연결 확인
-
-2단계에서 실행한 CARLA server가 켜져 있는지 확인한 뒤 실행합니다.
-
-```powershell
-.\.venv\Scripts\python.exe -m scripts.check_connection
-```
-
-`client_version`과 `server_version`이 모두 `0.9.16`이고, 현재 map과 **`Connection OK`**가 출력되면 성공입니다.
-이 명령은 서버의 현재 상태를 조회하며 map이나 settings를 변경하지 않습니다.
-여기서 조회된 map이 Town03이 아니어도 연결은 정상일 수 있습니다.
-
-## 4. 공통 월드 설정 확인
-
-```powershell
-.\.venv\Scripts\python.exe -m scripts.check_world --apply
-```
-
-검사 내용은 다음과 같습니다.
-
-- Town03을 로드하고 공통 weather·synchronous mode·timestep·seed를 적용합니다.
-- 사용할 차량 blueprint와 spawn index가 유효한지 확인합니다.
-- Simulation을 10 ticks 진행하고 적용된 map·weather·timestep을 확인합니다.
-- 종료 시 로드한 map의 변경 전 settings와 weather를 복원합니다.
-
-**`World check OK`**와 `"settings_and_weather_restored": true`가 출력되면 공통 월드 설정 검증에 성공한 것입니다.
-차량이나 camera는 생성하지 않으므로 새 차량이 나타나지 않는 것이 정상입니다.
-Town03은 로드된 상태로 남고, 이전 map과 actor는 복원되지 않습니다.
-
-검사 종료 후 synchronous mode와 weather를 계속 유지하는 도구가 아니므로,
-이후 작성하는 실습 프로그램은 공유 설정을 다시 읽어 적용해야 합니다.
-
-## 5. 공통 설정 파일 확인
-
-
-| 파일 | 역할 |
-|---|---|
-| [config/simulation.yaml](config/simulation.yaml) | Server, world, ego, 월드 검증 설정 |
-| [config/sensors.yaml](config/sensors.yaml) | RGB camera 규격 |
-| [requirements.txt](requirements.txt) | Python 의존성 버전 |
-
-현재 설정한 공통 값은 다음과 같습니다.
-
-| 항목 | 값 |
-|---|---|
-| Server | `127.0.0.1:2000` |
-| Map / weather | `Town03` / `ClearNoon` |
-| Synchronous mode / timestep | `true` / `0.05`초 |
-| Seed | `42` |
-| Ego blueprint / spawn index | `vehicle.tesla.model3` / `0` |
-| RGB 해상도 / FOV | `800×600` / `90`도 |
-| RGB sensor tick | `0.05`초 |
-| Camera 부착 pose | `config/sensors.yaml`의 `transform` 참고 |
-
-공통값 변경은 팀에서 합의한 뒤 반영합니다.
-YAML은 규격을 정의한 파일이며, 파일을 내려받거나 수정하는 것만으로 CARLA에 자동 적용되지는 않습니다.
-각자 작성하는 프로그램이 설정을 읽고 API에 적용해야 합니다.
-
-설정 로딩과 검증은 다음 함수를 재사용할 수 있습니다.
-
-```python
-from scripts.settings import load_settings
-
-config = load_settings()
-```
-
-## 6. 직접 구현하기
-
-환경 검증을 마쳤다면 **차량 생성 → Python 제어 → camera 연결 → 데이터 저장** 순서로 구현합니다.
-
-
-
-
-```text
-robo404-dataops/
-├── config/                    # 기존 공통 설정 사용
-├── scripts/                   # 기존 환경 검증 도구 유지
-├── simulator/                 # 직접 작성: CARLA 실행 흐름
-│   ├── __init__.py
-│   ├── connection.py
-│   ├── setup_world.py
-│   ├── actors.py
-│   └── runner.py
-├── agents/                    # 직접 작성: 주행 판단
-│   ├── __init__.py
-│   ├── base_agent.py
-│   └── simple_agent.py
-├── collectors/                # 직접 작성: 수집·저장
-│   ├── __init__.py
-│   └── data_collector.py
-└── tests/                     # 기존 테스트 + 구현한 기능의 테스트
-```
-
-
-
-| 작성할 파일 | 이 파일에서 구현할 내용 | 담당하는 기능 |
-|---|---|---|
-| `simulator/connection.py` | 공통 host/port로 client 생성, timeout 설정, client/server 버전 확인 | CARLA server에 연결합니다. 기존 `scripts/check_connection.py`의 연결 부분을 참고할 수 있습니다. |
-| `simulator/setup_world.py` | map 로드, weather·sync·timestep·seed 적용, 변경 전 settings 보관과 복원 | 실행할 월드를 공통 조건으로 준비합니다. 차량 제어는 넣지 않습니다. |
-| `simulator/actors.py` | ego blueprint·spawn index로 차량 생성, 공통 RGB 설정으로 camera 생성·부착, 생성한 actor 추적 | 차량과 sensor를 만들고 정리할 수 있도록 handle을 반환합니다. |
-| `agents/base_agent.py` | agent가 받을 observation과 반환할 control의 공통 약속 정의 | 예를 들어 `run_step(observation)`이 `carla.VehicleControl`을 반환하도록 맞춥니다. |
-| `agents/simple_agent.py` | observation을 받아 throttle·steer·brake 결정 | 처음에는 짧은 고정 throttle 주행부터 확인하고, 이후 PID나 waypoint 주행으로 발전시킵니다. |
-| `collectors/data_collector.py` | frame별 차량 상태·control·sensor 정보 기록, 로컬 파일 저장, 저장 종료 처리 | agent 종류와 관계없이 동일한 형식으로 데이터를 저장합니다. 주행 판단은 넣지 않습니다. |
-| `simulator/runner.py` | 설정 로딩, 연결, 월드 준비, actor 생성, agent 호출, control 적용, tick 진행, collector 호출, 종료 시 정리 | 위 모듈을 연결하는 실행 진입점입니다. 주행 판단과 파일 저장의 세부 구현은 각 담당 모듈에 둡니다. |
-
-
-
-```mermaid
-flowchart LR
-    Config["공통 YAML 설정"] --> Runner["simulator/runner.py"]
-    Runner -->|observation| Agent["agents/simple_agent.py"]
-    Agent -->|VehicleControl| Runner
-    Runner -->|frame별 차량 상태·control·RGB| Collector["collectors/data_collector.py"]
-    Collector --> Files["로컬 data/run_id/"]
-```
-
+각 담당자는 자기 모듈의 SPEC.md와 테스트를 기준으로 작업한다. 스키마를 변경할 때는 생산자와 소비자가 함께 예제·테스트를 갱신한다. 실측 원본, 비밀값, 로컬 실행 데이터는 커밋하지 않는다.

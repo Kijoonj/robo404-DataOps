@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "evaluation",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "baseline_run_id",
+    "request_id",
+    "candidate_run_id",
+    "policy_version",
+    "decision",
+    "reason",
+    "failed_checks",
+    "hard_brake_delta",
+    "peak_decel_delta_mps2",
+    "abs_stop_error_delta_m",
+    "next_action"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "baseline_run_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "request_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "candidate_run_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "policy_version": {
+      "const": "early_brake.v1"
+    },
+    "decision": {
+      "enum": [
+        "improved",
+        "regressed",
+        "no_gain",
+        "ineligible"
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "failed_checks": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "hard_brake_delta": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "peak_decel_delta_mps2": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "abs_stop_error_delta_m": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "next_action": {
+      "enum": [
+        "repeat",
+        "inspect",
+        "discard",
+        "repair_data"
+      ]
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "comparison",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "request_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "baseline_run_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "candidate_run_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "decision": {
+      "enum": [
+        "improved",
+        "no_gain",
+        "regressed",
+        "ineligible"
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "hard_brake_delta": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "request_id",
+    "baseline_run_id",
+    "candidate_run_id",
+    "decision",
+    "reason",
+    "hard_brake_delta"
+  ],
+  "additionalProperties": false
+}

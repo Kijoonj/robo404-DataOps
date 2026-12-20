@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "events",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "run_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "rule_version": {
+      "const": "hard_brake.v1"
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^hard_brake-[0-9]+$"
+    },
+    "start_frame_id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "end_frame_id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "peak_decel_mps2": {
+      "type": "number",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "schema_version",
+    "run_id",
+    "rule_version",
+    "event_id",
+    "start_frame_id",
+    "end_frame_id",
+    "peak_decel_mps2"
+  ],
+  "additionalProperties": false
+}

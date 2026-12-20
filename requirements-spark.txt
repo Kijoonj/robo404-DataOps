@@ -1,0 +1,2 @@
+-r requirements-contracts.txt
+pyspark==3.5.7

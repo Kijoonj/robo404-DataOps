@@ -1,0 +1,10 @@
+{
+  "schema_version": "1.0.0",
+  "run_id": "22222222-2222-4222-8222-222222222222",
+  "rule_version": "hard_brake.v1",
+  "peak_decel_mps2": 2,
+  "peak_abs_jerk_mps3": 0,
+  "first_brake_s": 0,
+  "first_brake_remaining_m": 4,
+  "hard_brake_s": 0
+}

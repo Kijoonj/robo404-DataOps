@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0.0",
+  "run_id": "11111111-1111-4111-8111-111111111111",
+  "files": [
+    {
+      "path": "metadata.json",
+      "size_bytes": 744,
+      "sha256": "5ae34644b9f632c935d97451f29e42cbe96493b36a7a8cc4def20e550051d4cb"
+    },
+    {
+      "path": "rgb/100.png",
+      "size_bytes": 68,
+      "sha256": "431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460"
+    },
+    {
+      "path": "rgb/105.png",
+      "size_bytes": 68,
+      "sha256": "431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460"
+    },
+    {
+      "path": "rgb/110.png",
+      "size_bytes": 68,
+      "sha256": "431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460"
+    },
+    {
+      "path": "rgb/115.png",
+      "size_bytes": 68,
+      "sha256": "431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460"
+    },
+    {
+      "path": "rgb/120.png",
+      "size_bytes": 68,
+      "sha256": "431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460"
+    },
+    {
+      "path": "sensors.jsonl",
+      "size_bytes": 1305,
+      "sha256": "028eb97e781dc30b47f9b38df63869d577f928d6a91fafdf7d7db1cc77513ae1"
+    },
+    {
+      "path": "telemetry.jsonl",
+      "size_bytes": 4309,
+      "sha256": "c07e13f9fd49e6de2441d2583e6e938adc37eb6181a534abe5fe9f43cf6a499e"
+    }
+  ],
+  "total_bytes": 6698,
+  "content_sha256": "37bf24735f97c48c2a67587a8bfa21f03170c285b0f258d45b4ac97b44afd3d8"
+}
