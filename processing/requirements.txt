@@ -1,0 +1,3 @@
+-r ../requirements-spark.txt
+confluent-kafka>=2.6,<3
+prometheus-client>=0.20,<1
