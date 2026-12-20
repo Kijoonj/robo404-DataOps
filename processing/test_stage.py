@@ -1,5 +1,6 @@
 from shared.preview import BASELINE
 from tests.support import PreparedInputs
+
 from .stage import inspect_inputs
 
 
