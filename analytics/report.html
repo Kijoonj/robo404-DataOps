@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>급제동 분석 보고서</title>
+<style>
+:root{--ink:#1c2430;--soft:#5d6878;--line:#d9dee6;--blue:#1f6feb;--red:#c62f2f;--band:#c62f2f1f;--amber:#9a5b00}
+*{box-sizing:border-box}
+body{margin:0;background:#f6f7f9;color:var(--ink);font:15px/1.6 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+main{max-width:1080px;margin:auto;padding:28px 20px 60px}
+h1{font-size:24px;margin:0}h2{font-size:17px;margin:0 0 12px}
+code{font-size:13px;color:var(--soft);overflow-wrap:anywhere}
+section{background:#fff;border:1px solid var(--line);border-radius:8px;padding:18px;margin-top:16px}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0}
+dt{color:var(--soft);font-size:13px}dd{margin:0;font-size:19px;font-variant-numeric:tabular-nums}
+button{font:inherit;padding:6px 12px;margin:0 8px 8px 0;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--red);color:var(--red);font-weight:600}
+svg{display:block;width:100%;height:auto;cursor:crosshair;touch-action:pan-y}
+svg text{font-size:12px;fill:var(--soft)}
+input{width:100%}
+.look{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.photo{min-height:200px;display:grid;place-items:center;background:#eef1f5;border-radius:6px;color:var(--soft);text-align:center;padding:10px}
+.photo img{max-width:100%;min-width:64px;image-rendering:pixelated}
+.note{color:var(--amber)}p{margin:8px 0}
+@media(max-width:700px){.look{grid-template-columns:1fr}}
+</style>
+<main>
+<h1>급제동 분석 보고서</h1><code id="run"></code>
+<section><dl id="summary"></dl><p class="note" id="synthetic" hidden>합성 데이터입니다. 사진은 1×1 테스트 이미지이며 실제 주행 측정값이 아닙니다.</p></section>
+<section><h2>급제동 사건</h2><div id="events"></div><dl id="evidence"></dl>
+<p id="assume" hidden>필요 감속은 제동 시작 지점부터 정지 목표까지 등감속한다고 가정한 추정치입니다. 반응 지연, 경사, 마찰은 반영하지 않습니다.</p></section>
+<section><h2>주행 그래프</h2><div id="charts"></div><p>붉은 영역은 급제동 구간, 점선은 제동 시작과 −3 m/s² 기준선입니다. 그래프를 누르면 해당 프레임으로 이동합니다.</p></section>
+<section><h2 id="frame"></h2><input id="slider" type="range" aria-label="프레임 선택"><div class="look"><div class="photo" id="photo"></div><dl id="values"></dl></div></section>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const D=JSON.parse(document.getElementById('data').textContent),S=D.series,$=id=>document.getElementById(id);
+const num=(v,u='')=>v==null?'없음':(+v.toFixed(3))+(u&&' '+u);
+const fill=(node,pairs)=>node.replaceChildren(...pairs.map(([k,v])=>{const d=document.createElement('div');
+  for(const[t,x]of[['dt',k],['dd',v]]){const n=document.createElement(t);n.textContent=x;d.append(n)}return d}));
+$('run').textContent='run '+D.meta.run_id;
+fill($('summary'),[['출처',D.meta.source==='carla'?'CARLA 주행':'합성 데이터'],['품질',D.quality.status==='pass'?'통과':'실패'],
+ ['급제동',D.metrics.hard_brake_count?D.metrics.hard_brake_count+'건':'급제동 없음'],['최대 감속',num(D.profile.peak_decel_mps2,'m/s²')],
+ ['정지 오차',num(D.metrics.stop_error_m,'m')],['마지막 속력',num(D.metrics.final_speed_mps,'m/s')]]);
+$('synthetic').hidden=D.meta.source!=='synthetic';
+let at=0,range=[0,S.length-1],picked=null;const index=new Map(S.map((r,i)=>[r.frame_id,i])),end=S.at(-1).elapsed_s||1;
+const NS='http://www.w3.org/2000/svg',W=1000,L=62,R=985,x=t=>L+(R-L)*t/end;
+const el=(p,t,a,text)=>{const n=document.createElementNS(NS,t);for(const k in a)n.setAttribute(k,a[k]);if(text!=null)n.textContent=text;p.append(n);return n};
+const cursors=[];
+function chart(title,key,color,step,mark){
+ const v=S.map(r=>r[key]).filter(a=>a!=null),lo=Math.min(0,mark??0,...v),hi=Math.max(key==='brake'?1:0,...v),pad=(hi-lo||1)*.08,a=lo-pad,b=hi+pad;
+ const H=165,T=26,B=138,y=q=>B-(B-T)*(q-a)/(b-a),s=el($('charts'),'svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':title});
+ el(s,'text',{x:L,y:15},title);
+ for(const e of D.events){const i=index.get(e.start_frame_id),j=index.get(e.end_frame_id),p=x(S[Math.max(i-1,0)].elapsed_s);el(s,'rect',{x:p,y:T,width:x(S[j].elapsed_s)-p,height:B-T,fill:'var(--band)'})}
+ for(const q of[lo,hi]){el(s,'line',{x1:L,x2:R,y1:y(q),y2:y(q),stroke:'var(--line)'});el(s,'text',{x:L-8,y:y(q)+4,'text-anchor':'end'},num(q))}
+ for(let i=0;i<=4;i++)el(s,'text',{x:x(end*i/4),y:B+19,'text-anchor':i===4?'end':'middle'},num(end*i/4)+'초');
+ if(mark!=null)el(s,'line',{x1:L,x2:R,y1:y(mark),y2:y(mark),stroke:'var(--red)','stroke-dasharray':'5 4'});
+ for(const r of S)if(r.brake_onset)el(s,'line',{x1:x(r.elapsed_s),x2:x(r.elapsed_s),y1:T,y2:B,stroke:'var(--amber)','stroke-dasharray':'3 3'});
+ let d='',pen=false,old;S.forEach(r=>{const q=r[key];if(q==null){pen=false;return}d+=pen?(step?`H${x(r.elapsed_s)}V${y(q)}`:`L${x(r.elapsed_s)} ${y(q)}`):`M${x(r.elapsed_s)} ${y(q)}`;pen=true});
+ el(s,'path',{d,fill:'none',stroke:color,'stroke-width':2.2});
+ cursors.push(el(s,'line',{y1:T,y2:B,stroke:'var(--ink)'}));
+ s.addEventListener('click',e=>{const box=s.getBoundingClientRect(),t=((e.clientX-box.left)/box.width*W-L)/(R-L)*end;
+  let best=0;S.forEach((r,i)=>{if(Math.abs(r.elapsed_s-t)<Math.abs(S[best].elapsed_s-t))best=i});if(best<range[0]||best>range[1])pick(null);show(best)});
+}
+chart('속력 (m/s)','speed_mps','var(--blue)');chart('제동 명령 (0~1)','brake','var(--amber)',true);chart('가속도 (m/s²)','accel_mps2','var(--red)',false,-3);
+function show(i){at=Math.min(range[1],Math.max(range[0],i));const r=S[at];$('slider').value=at;
+ for(const c of cursors){c.setAttribute('x1',x(r.elapsed_s));c.setAttribute('x2',x(r.elapsed_s))}
+ $('frame').textContent=`프레임 ${r.frame_id}`;
+ fill($('values'),[['경과 시간',num(r.elapsed_s,'초')],['속력',num(r.speed_mps,'m/s')],['가속도',num(r.accel_mps2,'m/s²')],['제동 명령',num(r.brake)],['남은 거리',num(r.remaining_m,'m')]]);
+ if(r.rgb_key){const m=new Image();m.alt=`프레임 ${r.frame_id} 전방 사진`;m.onerror=()=>{$('photo').textContent='사진 파일을 찾을 수 없음: '+r.rgb_key};m.src=D.images+'/'+r.rgb_key;$('photo').replaceChildren(m)}else $('photo').textContent='촬영 없음'}
+function pick(id){picked=id;const e=D.evidence.find(v=>v.event_id===id);
+ range=e?[index.get(e.window_start),index.get(e.window_end)]:[0,S.length-1];$('slider').min=range[0];$('slider').max=range[1];
+ for(const b of $('events').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.id===(id??''));
+ $('assume').hidden=!e;if(!e){$('evidence').replaceChildren();return}
+ const v=D.events.find(q=>q.event_id===id);
+ fill($('evidence'),[['구간',`${v.start_frame_id}–${v.end_frame_id}`],['지속 시간',num(e.duration_s,'초')],['진입 속력',num(e.entry_speed_mps,'m/s')],['속력 감소',num(e.speed_drop_mps,'m/s')],
+  ['최대 감속',num(v.peak_decel_mps2,'m/s²')],['제동 명령 프레임',e.brake_frame_id??'없음'],['제동 때 남은 거리',num(e.brake_remaining_m,'m')],['필요 감속 (추정)',num(e.required_decel_mps2,'m/s²')],['전후 1초 사진',e.rgb_frames.join(', ')||'없음']])}
+if(D.events.length)for(const[id,t]of[['','전체 주행'],...D.events.map(e=>[e.event_id,e.event_id])]){const b=document.createElement('button');b.dataset.id=id;b.textContent=t;
+ b.onclick=()=>{pick(id||null);show(id?index.get(D.events.find(e=>e.event_id===id).start_frame_id):at)};$('events').append(b)}else $('events').textContent='급제동 없음';
+$('slider').oninput=e=>show(+e.target.value);
+const first=D.events[0];pick(first?.event_id??null);show(first?index.get(first.start_frame_id):0);
+</script>
+</html>

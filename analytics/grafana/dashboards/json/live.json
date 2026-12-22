@@ -1,0 +1,986 @@
+{
+  "uid": "robo404-live",
+  "title": "ROBO404 실시간 주행",
+  "schemaVersion": 39,
+  "timezone": "browser",
+  "refresh": "1s",
+  "time": {
+    "from": "now-2m",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "1s",
+      "5s",
+      "30s"
+    ]
+  },
+  "tags": [
+    "robo404"
+  ],
+  "editable": false,
+  "panels": [
+    {
+      "id": 1,
+      "title": "주행 상태",
+      "type": "stat",
+      "description": "",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "robo404-postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "robo404-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH r AS (SELECT run_id, vehicle_id FROM run_status WHERE vehicle_id = '$vehicle' AND ('$run' = 'latest' OR run_id::text = '$run') ORDER BY started_at DESC NULLS LAST LIMIT 1) SELECT s.state FROM run_status s JOIN r USING (run_id, vehicle_id)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "-",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "started": {
+                  "text": "주행 중",
+                  "color": "blue",
+                  "index": 0
+                },
+                "finished": {
+                  "text": "종료",
+                  "color": "green",
+                  "index": 1
+                },
+                "failed": {
+                  "text": "중단",
+                  "color": "red",
+                  "index": 2
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 2,
+      "title": "급제동 경보",
+      "type": "stat",
+      "description": "가장 최근 사건의 상태. 주행이 끝나고 재계산하기 전까지는 잠정값이다.",
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "robo404-postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "robo404-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH r AS (SELECT run_id, vehicle_id FROM run_status WHERE vehicle_id = '$vehicle' AND ('$run' = 'latest' OR run_id::text = '$run') ORDER BY started_at DESC NULLS LAST LIMIT 1) SELECT coalesce((SELECT e.state FROM live_events e JOIN r USING (run_id, vehicle_id) ORDER BY e.start_frame_id DESC LIMIT 1), 'none') AS state"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "-",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "none": {
+                  "text": "없음",
+                  "color": "green",
+                  "index": 0
+                },
+                "open": {
+                  "text": "급제동 발생",
+                  "color": "red",
+                  "index": 1
+                },
+                "closed": {
+                  "text": "급제동 종료 (잠정)",
+                  "color": "orange",
+                  "index": 2
+                },
+                "confirmed": {
+                  "text": "급제동 확정",
+                  "color": "purple",
+                  "index": 3
+                },
+                "retracted": {
+                  "text": "철회",
+                  "color": "blue",
+                  "index": 4
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 3,
+      "title": "급제동 횟수",
+      "type": "stat",
+      "description": "철회된 사건은 제외한다.",
+      "gridPos": {
+        "x": 9,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "robo404-postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "robo404-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH r AS (SELECT run_id, vehicle_id FROM run_status WHERE vehicle_id = '$vehicle' AND ('$run' = 'latest' OR run_id::text = '$run') ORDER BY started_at DESC NULLS LAST LIMIT 1) SELECT count(*) FROM live_events e JOIN r USING (run_id, vehicle_id) WHERE e.state <> 'retracted'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "-",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 4,
+      "title": "현재 속력",
+      "type": "stat",
+      "description": "",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "robo404-postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "robo404-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH r AS (SELECT run_id, vehicle_id FROM run_status WHERE vehicle_id = '$vehicle' AND ('$run' = 'latest' OR run_id::text = '$run') ORDER BY started_at DESC NULLS LAST LIMIT 1) SELECT speed_mps FROM live_frames JOIN r USING (run_id, vehicle_id) ORDER BY frame_id DESC LIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "-",
+          "unit": "velocityms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 5,
+      "title": "남은 거리",
+      "type": "stat",
+      "description": "",
+      "gridPos": {
+        "x": 15,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "robo404-postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "robo404-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH r AS (SELECT run_id, vehicle_id FROM run_status WHERE vehicle_id = '$vehicle' AND ('$run' = 'latest' OR run_id::text = '$run') ORDER BY started_at DESC NULLS LAST LIMIT 1) SELECT remaining_m FROM live_frames JOIN r USING (run_id, vehicle_id) ORDER BY frame_id DESC LIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "-",
+          "unit": "suffix: m",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 6,
+      "title": "처리 지연 p95",
+      "type": "stat",
+      "description": "원본 발행부터 특징의 DB 반영까지. 사진 갱신은 제외한다. 목표는 1초다.",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "robo404-postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "robo404-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH r AS (SELECT run_id, vehicle_id FROM run_status WHERE vehicle_id = '$vehicle' AND ('$run' = 'latest' OR run_id::text = '$run') ORDER BY started_at DESC NULLS LAST LIMIT 1) SELECT percentile_cont(0.95) WITHIN GROUP (ORDER BY extract(epoch FROM stored_at - produced_at) * 1000) FROM frame_latency JOIN r USING (run_id, vehicle_id)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "-",
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1000
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 7,
+      "title": "처리 지연 p50",
+      "type": "stat",
+      "description": "",
+      "gridPos": {
+        "x": 21,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "robo404-postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "robo404-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH r AS (SELECT run_id, vehicle_id FROM run_status WHERE vehicle_id = '$vehicle' AND ('$run' = 'latest' OR run_id::text = '$run') ORDER BY started_at DESC NULLS LAST LIMIT 1) SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM stored_at - produced_at) * 1000) FROM frame_latency JOIN r USING (run_id, vehicle_id)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "-",
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 8,
+      "title": "속력",
+      "type": "timeseries",
+      "description": "",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "robo404-postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "robo404-postgres"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH r AS (SELECT run_id, vehicle_id FROM run_status WHERE vehicle_id = '$vehicle' AND ('$run' = 'latest' OR run_id::text = '$run') ORDER BY started_at DESC NULLS LAST LIMIT 1) SELECT l.produced_at AS time, f.speed_mps AS \"속력\", f.speed_mean_5s_mps AS \"5초 평균\" FROM live_frames f JOIN r USING (run_id, vehicle_id) JOIN frame_latency l USING (run_id, vehicle_id, frame_id) WHERE l.produced_at IS NOT NULL ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "velocityms",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "title": "가속도",
+      "type": "timeseries",
+      "description": "붉은 선은 급제동 기준 -3 m/s²다.",
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "robo404-postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "robo404-postgres"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH r AS (SELECT run_id, vehicle_id FROM run_status WHERE vehicle_id = '$vehicle' AND ('$run' = 'latest' OR run_id::text = '$run') ORDER BY started_at DESC NULLS LAST LIMIT 1) SELECT l.produced_at AS time, f.accel_mps2 AS \"가속도\", -f.peak_decel_5s_mps2 AS \"5초 최대 감속\" FROM live_frames f JOIN r USING (run_id, vehicle_id) JOIN frame_latency l USING (run_id, vehicle_id, frame_id) WHERE l.produced_at IS NOT NULL ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "accMS2",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "transparent",
+                "value": -3
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "title": "제동 명령",
+      "type": "timeseries",
+      "description": "",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "robo404-postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "robo404-postgres"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH r AS (SELECT run_id, vehicle_id FROM run_status WHERE vehicle_id = '$vehicle' AND ('$run' = 'latest' OR run_id::text = '$run') ORDER BY started_at DESC NULLS LAST LIMIT 1) SELECT l.produced_at AS time, f.brake AS \"제동\" FROM live_frames f JOIN r USING (run_id, vehicle_id) JOIN frame_latency l USING (run_id, vehicle_id, frame_id) WHERE l.produced_at IS NOT NULL ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "title": "급제동 사건",
+      "type": "table",
+      "description": "경과 시간은 시뮬레이션 시각, 경보 시각은 실제 시각이다.",
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "robo404-postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "robo404-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH r AS (SELECT run_id, vehicle_id FROM run_status WHERE vehicle_id = '$vehicle' AND ('$run' = 'latest' OR run_id::text = '$run') ORDER BY started_at DESC NULLS LAST LIMIT 1) SELECT e.state AS \"상태\", e.start_frame_id AS \"시작\", e.end_frame_id AS \"끝\", e.peak_decel_mps2 AS \"최대 감속\", f.elapsed_s AS \"경과(초)\", e.alerted_at AS \"경보 시각\" FROM live_events e JOIN r USING (run_id, vehicle_id) LEFT JOIN live_frames f ON (f.run_id, f.vehicle_id, f.frame_id) = (e.run_id, e.vehicle_id, e.start_frame_id) ORDER BY e.start_frame_id DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "minWidth": 60
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "상태"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "open": {
+                        "text": "발생",
+                        "index": 0
+                      },
+                      "closed": {
+                        "text": "종료 (잠정)",
+                        "index": 1
+                      },
+                      "confirmed": {
+                        "text": "확정",
+                        "index": 2
+                      },
+                      "retracted": {
+                        "text": "철회",
+                        "index": 3
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      }
+    },
+    {
+      "id": 12,
+      "title": "전방 사진",
+      "type": "table",
+      "description": "사진 링크는 7일 뒤 만료되는 읽기 전용 주소다.",
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "robo404-postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "robo404-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH r AS (SELECT run_id, vehicle_id FROM run_status WHERE vehicle_id = '$vehicle' AND ('$run' = 'latest' OR run_id::text = '$run') ORDER BY started_at DESC NULLS LAST LIMIT 1) SELECT f.frame_id AS \"프레임\", f.elapsed_s AS \"경과(초)\", f.rgb_status AS \"사진 상태\", f.rgb_url AS \"사진\" FROM live_frames f JOIN r USING (run_id, vehicle_id) WHERE f.rgb_status <> 'not_scheduled' ORDER BY f.frame_id DESC LIMIT 100"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "minWidth": 60
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "사진"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "사진 열기",
+                    "url": "${__value.raw}",
+                    "targetBlank": true
+                  }
+                ]
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "regex",
+                    "options": {
+                      "pattern": "^http.*",
+                      "result": {
+                        "text": "열기",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "사진 상태"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "available": {
+                        "text": "있음",
+                        "index": 0
+                      },
+                      "pending": {
+                        "text": "대기",
+                        "index": 1
+                      },
+                      "missing": {
+                        "text": "없음",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      }
+    },
+    {
+      "id": 13,
+      "title": "품질 경고",
+      "type": "table",
+      "description": "",
+      "gridPos": {
+        "x": 12,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "robo404-postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "robo404-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH r AS (SELECT run_id, vehicle_id FROM run_status WHERE vehicle_id = '$vehicle' AND ('$run' = 'latest' OR run_id::text = '$run') ORDER BY started_at DESC NULLS LAST LIMIT 1) SELECT q.code AS \"종류\", q.source_topic AS \"토픽\", nullif(q.frame_id, -1) AS \"프레임\", q.detail AS \"내용\", q.received_at AS \"시각\" FROM quality_alerts q JOIN r USING (run_id, vehicle_id) ORDER BY q.received_at DESC LIMIT 100"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "minWidth": 60
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      }
+    },
+    {
+      "id": 14,
+      "title": "확정 결과",
+      "type": "table",
+      "description": "주행 종료 후 원본으로 다시 계산한 값이다.",
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 24,
+        "h": 4
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "robo404-postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "robo404-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH r AS (SELECT run_id, vehicle_id FROM run_status WHERE vehicle_id = '$vehicle' AND ('$run' = 'latest' OR run_id::text = '$run') ORDER BY started_at DESC NULLS LAST LIMIT 1) SELECT x.verdict AS \"판정\", x.hard_brake_count AS \"급제동\", x.peak_decel_mps2 AS \"최대 감속\", x.stop_error_m AS \"정지 오차(m)\", x.final_speed_mps AS \"마지막 속력\" FROM run_results x JOIN r USING (run_id)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "minWidth": 60
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "판정"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "confirmed": {
+                        "text": "확정",
+                        "index": 0
+                      },
+                      "retracted": {
+                        "text": "철회",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      }
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "vehicle",
+        "label": "차량",
+        "type": "query",
+        "datasource": {
+          "type": "postgres",
+          "uid": "robo404-postgres"
+        },
+        "query": "SELECT DISTINCT vehicle_id FROM run_status",
+        "definition": "SELECT DISTINCT vehicle_id FROM run_status",
+        "refresh": 2,
+        "sort": 0,
+        "multi": false,
+        "includeAll": false,
+        "current": {
+          "text": "ego_01",
+          "value": "ego_01"
+        },
+        "options": []
+      },
+      {
+        "name": "run",
+        "label": "주행",
+        "type": "query",
+        "datasource": {
+          "type": "postgres",
+          "uid": "robo404-postgres"
+        },
+        "query": "SELECT '최근 주행' AS __text, 'latest' AS __value, 0 AS o, now() AS t UNION ALL SELECT to_char(started_at AT TIME ZONE 'Asia/Seoul', 'MM-DD HH24:MI:SS') || ' ' || left(run_id::text, 8), run_id::text, 1, started_at FROM run_status WHERE started_at IS NOT NULL ORDER BY 3, 4 DESC",
+        "definition": "SELECT '최근 주행' AS __text, 'latest' AS __value, 0 AS o, now() AS t UNION ALL SELECT to_char(started_at AT TIME ZONE 'Asia/Seoul', 'MM-DD HH24:MI:SS') || ' ' || left(run_id::text, 8), run_id::text, 1, started_at FROM run_status WHERE started_at IS NOT NULL ORDER BY 3, 4 DESC",
+        "refresh": 2,
+        "sort": 0,
+        "multi": false,
+        "includeAll": false,
+        "current": {
+          "text": "최근 주행",
+          "value": "latest"
+        },
+        "options": []
+      }
+    ]
+  }
+}

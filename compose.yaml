@@ -109,13 +109,15 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     environment:
+      # 기본 최소 갱신 주기는 5초다. 시연 화면은 1초마다 갱신한다.
+      GF_DASHBOARDS_MIN_REFRESH_INTERVAL: 1s
       GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?.env.example을 .env로 복사하세요}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      # 팀원 3의 provisioning 폴더가 준비되면 .env의 GRAFANA_PROVISIONING으로 교체한다.
-      - ${GRAFANA_PROVISIONING:-./infra/grafana}:/etc/grafana/provisioning:ro
+      # 데이터소스와 대시보드는 3번이 관리한다.
+      - ./analytics/grafana:/etc/grafana/provisioning:ro
       - grafana-data:/var/lib/grafana
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/api/health"]

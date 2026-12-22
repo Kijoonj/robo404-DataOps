@@ -33,8 +33,7 @@ set -a; source .env; set +a
 
 - **2·3·4번:** 호스트에서 뜨는 /metrics를 Prometheus가 5초마다 읽는다. 9102(2번)는 확정, 9101(1번)·9103(3번)·9104(4번)는 제안값이다.
   실행하지 않은 서비스는 down으로 보인다. 포트는 `infra/prometheus/prometheus.yml`에서 바꾼다.
-- **3번:** 데이터소스 `robo404-postgres`, `robo404-prometheus`가 등록되어 있다. 대시보드 provisioning 폴더가 준비되면
-  `infra/grafana/datasources`를 그 폴더로 옮기고 .env의 GRAFANA_PROVISIONING을 바꾼다. DB 테이블은 만들지 않는다.
+- **3번:** Grafana 데이터소스와 대시보드는 `analytics/grafana`에서 관리한다. DB 테이블은 `analytics/schema.sql`이 만든다.
 - **CARLA 담당:** 다른 PC에서 접속하려면 서버의 .env에서 BIND_ADDRESS와 KAFKA_ADVERTISED_HOST를 바꾼다.
   Kafka에는 인증이 없으므로 신뢰하는 네트워크에서만 연다. MinIO 비밀번호도 먼저 바꾼다.
 
