@@ -1,0 +1,15 @@
+global:
+  scrape_interval: 5s
+
+# 2번의 9102는 확정값이다. 나머지는 제안값이며 서비스가 뜨기 전에는 down으로 보인다.
+scrape_configs:
+  - job_name: robo404
+    static_configs:
+      - targets: ["host.docker.internal:9101"]
+        labels: {role: archive}
+      - targets: ["host.docker.internal:9102"]
+        labels: {role: features}
+      - targets: ["host.docker.internal:9103"]
+        labels: {role: events}
+      - targets: ["host.docker.internal:9104"]
+        labels: {role: finalizer}
