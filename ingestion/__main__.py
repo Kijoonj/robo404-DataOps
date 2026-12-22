@@ -27,7 +27,18 @@ def run(argv):
     return code
 
 
+def stream(command, argv):
+    parser = argparse.ArgumentParser(prog=f"python -m ingestion {command}")
+    parser.add_argument("--root", type=Path, required=True)
+    root = parser.parse_args(argv).root
+    # Spark and the clients load only for the streaming commands.
+    from . import service
+    {"serve": service.serve, "stream-test": service.stream_test}[command](root)
+
+
 if __name__ == "__main__":
     if sys.argv[1:2] == ["run"]:
         sys.exit(run(sys.argv[2:]))
+    if sys.argv[1:2] in (["serve"], ["stream-test"]):
+        sys.exit(stream(sys.argv[1], sys.argv[2:]))
     preview(inspect_inputs, "run_id")

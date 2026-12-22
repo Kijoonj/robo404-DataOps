@@ -59,8 +59,54 @@ landing/R을 검증해 raw/R에 원본 바이트, manifest.json, _SUCCESS를 공
 | 4 | _READY 대기 |
 | 5 | 저장 장애, 권한 오류 또는 stored_corrupt. 기존 raw는 바꾸지 않음 |
 
-## 아직 구현하지 않은 것
+## 실시간 원본 저장
 
-- `python -m ingestion serve`: Spark archive 쿼리, MinIO 원본 보존, 격리와 품질 경고
-- 종료 후 offset 대조, 스트림 원본의 raw 복원, archive/R/status.json, `stream-test`
-- 처리량·지연·lag 등 1번의 Prometheus 지표
+Python 3.11 또는 3.12와 Java 17이 필요하다. 공용 환경을 먼저 띄운다.
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r ingestion/requirements.txt
+set -a; source .env; set +a
+export PYSPARK_SUBMIT_ARGS="--packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.7 pyspark-shell"
+python -m ingestion serve --root work/demo
+```
+
+다른 터미널에서 같은 환경변수로 합성 주행을 보낸다. `ingestion.send`는 테스트용이며 PNG 예제를 MinIO에 먼저 올린다.
+
+```bash
+python -m mock_producer --rate 2 | python -m ingestion.send
+python -m mock_producer --fault duplicate --rate 20 | python -m ingestion.send
+```
+
+브로커 없이 같은 처리를 확인한다. 원본은 ROOT/objects에 저장하고 품질 경고만 stdout에 출력한다.
+
+```bash
+python -m mock_producer --fast | python -m ingestion stream-test --root work/local
+```
+
+| 경로 | 내용 |
+|---|---|
+| MinIO archive/R/V/topic/partition/first-last.jsonl | Kafka key·value 바이트(base64), 수신 UTC, offset |
+| ROOT/archive/R/status.json | 상태와 고유 수신 건수. 4번은 archived와 raw/R/_SUCCESS를 함께 확인한다 |
+| ROOT/raw/R | 마감된 v1 원본, manifest.json, _SUCCESS |
+| ROOT/quarantine/R/UUID | 계약 위반·충돌 메시지 원본과 사유. run을 알 수 없으면 _unattributed |
+| ROOT/state/v4/archive.sqlite | 수신 이력과 미전송 대기열. ROOT/checkpoints/v4/archive와 함께 유지한다 |
+
+| 상태 | 의미 |
+|---|---|
+| collecting / draining | 수신 중 / finished 이후 목표 offset·건수·이미지 확인 중 |
+| incomplete | missing_started, count_mismatch, missing_object. 늦은 데이터가 오면 재개한다 |
+| stalled | finished 없이 60초간 수신 없음. 새 메시지가 오면 재개한다 |
+| archived | raw 공개 완료 |
+| failed | 발행자가 failed를 보냄 |
+| quarantined | conflict, invalid, hash_mismatch, archive_mismatch 등. 자동으로 풀리지 않는다 |
+
+- 수신 이력을 SQLite에 커밋한 뒤 MinIO에 올린다. 업로드가 실패하면 배치를 실패시켜 Spark 체크포인트가 넘어가지 않는다.
+  serve가 종료되면 같은 --root로 다시 실행한다. 미전송 항목부터 이어 간다.
+- 마감 시 MinIO에서 원본 묶음을 다시 읽어 해시를 확인하고, Spark left_anti join으로 수신 이력과 offset을 양방향 대조한다.
+- 같은 내용의 재전송은 raw에 남겨 2번이 중복으로 집계한다. 같은 키의 다른 내용은 conflict로 막는다.
+- `docker compose down -v`로 Kafka를 비웠다면 새 --root를 쓴다. 이전 체크포인트의 offset은 맞지 않는다.
+
+Prometheus 지표는 localhost:9101/metrics이고 INGESTION_METRICS_PORT로 바꾼다. 입력률, 처리율, 배치 시간, 파티션별 lag와 수신 수,
+저장 지연, 미저장 묶음, 중복·충돌·계약 위반 수를 제공한다.
