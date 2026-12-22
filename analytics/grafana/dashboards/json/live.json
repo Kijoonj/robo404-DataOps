@@ -123,7 +123,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "WITH r AS (SELECT run_id, vehicle_id FROM run_status WHERE vehicle_id = '$vehicle' AND ('$run' = 'latest' OR run_id::text = '$run') ORDER BY started_at DESC NULLS LAST LIMIT 1) SELECT coalesce((SELECT e.state FROM live_events e JOIN r USING (run_id, vehicle_id) ORDER BY e.start_frame_id DESC LIMIT 1), 'none') AS state"
+          "rawSql": "WITH r AS (SELECT run_id, vehicle_id FROM run_status WHERE vehicle_id = '$vehicle' AND ('$run' = 'latest' OR run_id::text = '$run') ORDER BY started_at DESC NULLS LAST LIMIT 1) SELECT coalesce((SELECT e.state FROM live_events e JOIN r USING (run_id, vehicle_id) ORDER BY e.state = 'retracted', e.start_frame_id DESC LIMIT 1), 'none') AS state"
         }
       ],
       "fieldConfig": {
@@ -924,6 +924,140 @@
                       "retracted": {
                         "text": "철회",
                         "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      }
+    },
+    {
+      "id": 15,
+      "title": "제동 거리 실험",
+      "type": "table",
+      "description": "종료 후 자동 판정이다. 기준 주행은 제안을, 후보 주행은 비교 결과를 보여준다. 선택한 주행과 관계없이 최근 순이다.",
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "robo404-postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "robo404-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT x.updated_at AS \"시각\", CASE WHEN x.decision IS NULL AND x.state = 'finalized' THEN 'baseline' WHEN x.decision IS NULL THEN 'none' ELSE 'candidate' END AS \"구분\", x.old_distance_m AS \"기존 거리(m)\", x.new_distance_m AS \"제안 거리(m)\", coalesce(x.decision, x.reason) AS \"결과\", x.hard_brake_delta AS \"급제동 차이\", left(x.run_id::text, 8) AS \"주행\", left(x.request_id::text, 8) AS \"요청\" FROM experiments x ORDER BY x.updated_at DESC LIMIT 50"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "minWidth": 60
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "구분"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "baseline": {
+                        "text": "기준",
+                        "index": 0
+                      },
+                      "candidate": {
+                        "text": "후보",
+                        "index": 1
+                      },
+                      "none": {
+                        "text": "제외",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "결과"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "requested": {
+                        "text": "재실험 요청",
+                        "index": 0
+                      },
+                      "improved": {
+                        "text": "개선",
+                        "index": 1
+                      },
+                      "regressed": {
+                        "text": "악화",
+                        "index": 2
+                      },
+                      "no_gain": {
+                        "text": "차이 없음",
+                        "index": 3
+                      },
+                      "ineligible": {
+                        "text": "비교 불가",
+                        "index": 4
+                      },
+                      "no_event": {
+                        "text": "급제동 없음",
+                        "index": 5
+                      },
+                      "insufficient_evidence": {
+                        "text": "근거 부족",
+                        "index": 6
+                      },
+                      "distance_cap": {
+                        "text": "거리 상한",
+                        "index": 7
+                      },
+                      "quality_failed": {
+                        "text": "품질 실패",
+                        "index": 8
+                      },
+                      "failed": {
+                        "text": "주행 중단",
+                        "index": 9
+                      },
+                      "quarantined": {
+                        "text": "원본 격리",
+                        "index": 10
                       }
                     }
                   }

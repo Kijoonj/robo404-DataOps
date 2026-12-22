@@ -19,7 +19,7 @@ def progress_offsets(progress):
 
 
 class Metrics:
-    def __init__(self, address):
+    def __init__(self, address, port=None):
         self.admin = AdminClient({"bootstrap.servers": address, "broker.address.family": "v4"})
         self.rates = {key: Gauge("robo404_" + name, key, ["role"]) for key, name in (
             ("inputRowsPerSecond", "input_rate"), ("processedRowsPerSecond", "processing_rate"),
@@ -29,7 +29,7 @@ class Metrics:
         self.restarts = Counter("robo404_query_restarts", "Queries restarted after a failure", ["role"])
         self.rejected = Counter("robo404_serving_rejected", "Messages not stored", ["role"]).labels("serving")
         self.checked = {}
-        start_http_server(int(os.getenv("ANALYTICS_METRICS_PORT", "9103")))
+        start_http_server(int(port or os.getenv("ANALYTICS_METRICS_PORT", "9103")))
 
     def end_offsets(self, topics):
         try:

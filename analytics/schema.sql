@@ -27,3 +27,9 @@ CREATE TABLE IF NOT EXISTS frame_latency (
 CREATE TABLE IF NOT EXISTS run_results (
     run_id uuid PRIMARY KEY, verdict text NOT NULL, hard_brake_count int, peak_decel_mps2 float8,
     stop_error_m float8, final_speed_mps float8, updated_at timestamptz NOT NULL DEFAULT clock_timestamp());
+
+-- Written by flywheel once a run is finalized or excluded.
+CREATE TABLE IF NOT EXISTS experiments (
+    run_id uuid PRIMARY KEY, state text NOT NULL, reason text, request_id uuid, baseline_run_id uuid,
+    old_distance_m double precision, new_distance_m double precision, decision text,
+    hard_brake_delta integer, updated_at timestamptz NOT NULL DEFAULT now());
