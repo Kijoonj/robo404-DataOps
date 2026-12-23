@@ -1,6 +1,6 @@
-from shared.preview import preview
+from shared.cli import main
 from .stage import inspect_inputs
 
 
 if __name__ == "__main__":
-    preview(inspect_inputs, "request_id")
+    main("simulation", inspect_inputs, "request_id")
