@@ -1,6 +1,14 @@
+from contextlib import redirect_stderr, redirect_stdout
+from importlib.util import find_spec
+import io
 import json
 from pathlib import Path
 import shutil
+import sqlite3
+import tempfile
+from threading import Event
+import unittest
+from unittest import mock
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -9,7 +17,7 @@ from shared.preview import BASELINE, CANDIDATE, REQUEST, read_json
 from tests.support import PreparedInputs
 from .finalizer import Stages, finalize
 from .ledger import Ledger
-from .service import observe
+from .service import observe, reduce, stream_test, work
 from .stage import FlywheelError
 
 STREAM = Path(__file__).resolve().parents[1] / "fixtures/stream/v2"
@@ -265,6 +273,59 @@ class Queue(PreparedInputs):
                 process.return_value.communicate.return_value = (output, None)
                 process.return_value.returncode = code
                 self.assertEqual(Stages()("processing", "run", self.root, BASELINE), expected)
+
+
+class Resilience(PreparedInputs):
+    def test_rejected_messages_keep_their_coordinates(self):
+        ledger = Ledger(self.root)
+        self.addCleanup(ledger.close)
+        records = [(LIFE, b"x", b"{", 0, 7, 9), (*fixture("baseline")[0], 0, 8, 9)]
+        for _ in range(2):
+            self.assertEqual(ledger.receive(records), ([BASELINE], 1))
+        self.assertEqual([tuple(r)[:3] for r in ledger.db.execute("SELECT * FROM rejected")], [(LIFE, 0, 7)])
+        self.assertEqual([tuple(r) for r in ledger.db.execute("SELECT * FROM inputs")], [(LIFE, 0, 9)])
+
+    def test_queue_error_does_not_end_the_worker(self):
+        stop, calls = Event(), []
+
+        class Flaky:
+            def due(self):
+                calls.append(1)
+                if len(calls) == 1:
+                    raise sqlite3.OperationalError("database is locked")
+                stop.set()
+                return []
+
+        work(self.root, Flaky(), None, stop)
+        self.assertEqual(len(calls), 2)
+
+    def test_stream_test_skips_broken_lines(self):
+        message = (STREAM / "baseline.jsonl").read_text("utf-8").splitlines()[0]
+        output = io.StringIO()
+        with mock.patch("sys.stdin", io.StringIO("{broken\n[]\n\n" + message + "\n")), \
+                redirect_stdout(output), redirect_stderr(io.StringIO()):
+            stream_test(self.root)
+        self.assertEqual(json.loads(output.getvalue())["run_id"], BASELINE)
+
+
+@unittest.skipUnless(find_spec("pyspark"), "pyspark is not installed")
+class Reduce(unittest.TestCase):
+    def test_invalid_newer_revision_does_not_hide_a_valid_event(self):
+        from shared.spark import session
+        good = fixture("events")[-1]
+        broken = json.loads(good[2])
+        broken.update(revision=99, extra=True)
+        rows = [(good[0], 0, offset, bytearray(good[1]), bytearray(value))
+                for offset, value in enumerate([good[2], dumps(broken).encode()])]
+        spark = session("flywheel-test")
+        self.addCleanup(spark.stop)
+        frame = spark.createDataFrame(rows, "topic string, partition int, offset long, key binary, value binary")
+        records = reduce(frame)
+        self.assertEqual([(r[4], r[5]) for r in records], [(0, 2), (1, 2)])
+        ledger = Ledger(Path(tempfile.mkdtemp()))
+        self.addCleanup(ledger.close)
+        self.assertEqual(ledger.receive(records)[1], 1)
+        self.assertEqual(ledger.db.execute("SELECT count(*) FROM events").fetchone()[0], 1)
 
 
 del PreparedInputs

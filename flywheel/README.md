@@ -53,6 +53,7 @@ python -m tools.acceptance flywheel
 
 - 주행별 작업 대기열은 ROOT/state/v4/finalizer.sqlite에 있다. checkpoints/v4/finalizer와 함께 유지한다.
 - 한 번에 한 주행씩, 최근 주행부터 마감한다. 대기 중인 주행은 최대 30초 간격으로 다시 확인한다.
+- 계약에 맞지 않는 메시지는 처리에서 빼고 finalizer.sqlite의 rejected 표에 topic·partition·offset과 사유를 남긴다. 처리한 위치는 inputs 표에 있다.
 - 다른 파트의 명령이 결과 JSON 없이 끝나면 계약 위반으로 보지 않고 다시 시도한다.
 - finalized와 excluded는 바뀌지 않는다. 원본을 고쳐 다시 판정하려면 새 run_id로 주행한다.
 - 품질 실패·중단·격리된 주행은 잠정 경보를 철회한다. 요청에 연결된 후보라면 ineligible 비교도 남긴다.
