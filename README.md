@@ -1,48 +1,155 @@
-# ROBO404 DataOps · 개발 명세 4판 · Spark
+# ROBO404 DataOps
 
-**주행 중에 급제동을 감지하고, 종료 후 원본으로 검증해 다음 실험을 정한다.** CARLA 또는 Mock Producer에서 발생한 메시지를 Kafka로 전달한다. 네 파트 모두 Spark Structured Streaming과 PySpark 배치를 사용한다. 원본 저장과 실시간 처리는 병렬이다. 파일은 재현 실험과 마감 검증에 사용한다.
+CARLA 자율주행 시뮬레이션에서 차량·센서 데이터를 수집하고, 주행 중 급제동을 탐지하며, 주행 종료 후 원본을 재검증해 다음 실험을 제안하는 데이터 엔지니어링 프로젝트입니다.
 
-[Spark 공통 실행 규격](docs/SPARK.md) · [공통 구현 규격](docs/IMPLEMENTATION.md) · [7개 토픽과 데이터 계약](contracts/stream/README.md) · [최종 파일 계약](contracts/README.md) · [발표 리허설](docs/DEMO.md)
+## Architecture
 
-## 담당과 시작점
-
-아래 표에서 본인 파트의 `SPEC.md`를 열고 담당 모듈을 구현한다. 다른 파트가 준비되기 전에는 표의 독립 입력으로 테스트한다.
-
-| 담당 | 주행 중 | 종료 후 | 독립 입력 |
-|---|---|---|---|
-| [CARLA 담당](simulation/SPEC.md) | tick 발행, 비동기 RGB 업로드 | 종료 통지와 새 설정 재실행 | python -m mock_producer |
-| [1 · 수집·저장](ingestion/SPEC.md) | Kafka·MinIO·Prometheus 구성, Spark 원본 보존 | 해시 검증과 원본 마감 | baseline.jsonl |
-| [2 · 실시간 변환](processing/SPEC.md) | Spark 프레임 정렬, 센서 조인, 가속도·5초 창 | 품질 대조와 Parquet | baseline.jsonl, candidate.jsonl |
-| [3 · 분석·시각화](analytics/SPEC.md) | Spark 급제동 탐지, PostgreSQL·Grafana | 사건 확정과 정정 | baseline-features.jsonl, events.jsonl |
-| [4 · Flywheel](flywheel/SPEC.md) | Spark로 상태·지연 추적 | 검증 조율, 설정 제안과 Spark SQL 회귀 평가 | events.jsonl, 기존 gold 예제 |
-
-[스트림 예제](fixtures/stream/v2/)는 고정 ID와 시각을 써서 단계별 결과를 비교한다. [기존 파일 예제](fixtures/v1/)와 [확장 예제](fixtures/extensions/v1/)는 최종 계산의 정답이다. 합성 RGB는 1×1 테스트 이미지다. 실제 측정과 구별한다.
-
-**구현 상태**는 오프라인 Mock과 합성 입력, 토픽별 스키마, 미리보기·계약 테스트, Spark 공통 Kafka 쿼리 생성 함수까지다. Kafka 발행 어댑터, Compose 인프라, CARLA 실행, Spark 상시 서비스, Prometheus·Grafana 및 업무별 배치 처리 함수는 각 파트의 구현 대상이다.
-
-## 테스트용 Mock 입력
-
-Python 3.9 이상에서 프로젝트 루트를 열고 실행한다. 환경에 따라 python을 python3 또는 py로 바꾼다.
-
-```bash
-python -m mock_producer --rate 20
-python -m mock_producer --scenario candidate --speed 10
-python -m mock_producer --fault reorder --fast
-python -m mock_producer --fault delay-rgb --fast
+```text
+CARLA / Synthetic Runner
+  ├── Driving Agent (제동 명령)
+  └── Data Collector (상태, 명령, RGB)
+           │
+           ├── PNG ──────────────────────→ MinIO
+           └── JSON → Kafka
+                       ├── Spark archive → MinIO + Raw
+                       └── Spark features → Kafka driving.features
+                                             → Spark events → Kafka driving.events
+                                             → Spark serving → PostgreSQL → Grafana
+           주행 종료 → Flywheel finalizer
+                       → PySpark 검증 / Silver Parquet
+                       → Gold 사건 분석 및 보고서
+                       → 제동 거리 추천 → 후보 재주행 → 비교
+           Prometheus → Grafana (운영 지표)
 ```
 
-표준 출력에 한 줄씩 Kafka의 topic, key, value를 재현한다. 기본 합성 주행은 시작 1건, 차량 상태 21건, 이미지 참조 5건, 종료 1건이다. 정상 입력은 10Hz 시뮬레이션을 재현하며 --rate는 벽시계 발행 속도만 바꾼다. --speed는 추가 배속, --fast는 대기 생략이다. --fault는 duplicate, drop, reorder, late, delay-rgb, failed 중 하나다. 기본값은 none이다.
+| 모듈 | 기능 |
+|---|---|
+| [simulation](simulation/SPEC.md) | 동기 Tick, 직선 제동 Agent, Collector, RGB 업로드, 영속 전송 대기열 및 설정 재실행 |
+| [ingestion](ingestion/README.md) | Kafka 원본 보존, MinIO, manifest·해시 검증, 격리 및 마감 |
+| [processing](processing/README.md) | Spark 마이크로 배치, 프레임 정렬, 센서 참조 연결, 가속도·jerk·5초 창, 품질 검증과 Parquet |
+| [analytics](analytics/README.md) | 급제동 경보, 이벤트 revision, PostgreSQL, Grafana, 확정 보고서 |
+| [flywheel](flywheel/README.md) | 주행 마감 조율, 규칙 기반 제동 거리 추천, 실험 비교, 반복 평가 |
 
-매 실행마다 새 run_id를 발급한다. 동일 ID 재전송은 저장한 JSONL을 그대로 재생한다. 변경 주행의 기본 request_id는 과거 예제 값이다. 새 실험과 연결할 때는 --scenario candidate --request-id 뒤에 실제 요청 UUID를 지정한다. 이 Mock은 미리 만든 주행을 재생하며 임의의 설정에서 새로운 물리 결과를 계산하지 않는다.
+[Kafka 메시지 계약](contracts/stream/README.md) · [파일 계약](contracts/README.md) · [Spark 규격](docs/SPARK.md)
 
-## 테스트
+## 1. 준비
+
+Python 3.11~3.12, Java 17, Docker Compose v2가 필요합니다. 실제 CARLA 주행은 추가로 CARLA 0.9.16 서버와 동일 버전 Python API가 필요합니다.
 
 ```bash
-python -m pip install -r requirements-contracts.txt
+git clone https://github.com/Kijoonj/robo404-DataOps.git
+cd robo404-DataOps
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+export PYSPARK_PYTHON="$VIRTUAL_ENV/bin/python"
+export SPARK_LOCAL_IP=127.0.0.1
+# JAVA_HOME은 Java 17 설치 경로로 설정
+```
+
+## 2. 가장 간단한 End-to-End 실험
+
+Docker와 CARLA 서버 없이 합성 모델에서 새 기준 주행을 생성하고 1~4번 파트의 실제 배치 함수를 실행합니다. Spark와 Java는 필요합니다.
+
+```bash
+python -m tools.demo --root work/offline
+```
+
+기준 주행은 정지선까지 4m, 초기 속력 4m/s, 제동 시작 거리 2m로 실행합니다. 급제동을 검출하면 규칙이 목표 감속 2m/s²로 필요한 거리를 계산합니다. 후보는 동일 설정에서 제동 시작 거리만 4m로 바꾸어 실행합니다. 최종 출력의 UUID로 결과 파일을 찾을 수 있습니다.
+
+- `work/offline/raw/<run_id>` — 원본 및 manifest
+- `work/offline/silver/<run_id>` — 검증된 JSONL 및 Parquet, 품질 검사
+- `work/offline/gold/<run_id>/report.html` — 급제동 분석
+- `work/offline/requests/<request_id>/proposal.json` — 개선 제안
+- `work/offline/comparisons/<request_id>/<candidate_id>/report.html` — 전후 비교
+- `work/offline/reports/regression.html` — 반복 평가
+
+합성 직선 주행의 기대 결과는 급제동 1→0건, 최대 감속 4→2m/s², 정지 오차 0m 유지입니다. 실제 CARLA 물리 모델의 결과는 별도 검증 대상이며 합성 결과만으로 설정을 최종 채택하지 않습니다.
+
+## 3. 실시간 Kafka 파이프라인
+
+```bash
+cp .env.example .env
+docker compose up -d
+docker compose ps -a
+```
+
+Kafka, PostgreSQL, Grafana, Prometheus 및 MinIO가 준비되고 초기화 컨테이너가 종료 코드 0인지 확인합니다. 모든 Python 서비스 시작 전에 각 터미널에서 다음 환경 설정을 실행합니다.
+
+```bash
+source .venv/bin/activate
+set -a; source .env; set +a
+export PYSPARK_PYTHON="$VIRTUAL_ENV/bin/python"
+export SPARK_LOCAL_IP=127.0.0.1
+export PYSPARK_SUBMIT_ARGS="--packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.7 pyspark-shell"
+```
+
+아래 네 명령은 각각 별도 터미널에서 실행합니다. 동일한 작업 루트를 사용합니다.
+
+```bash
+python -m ingestion serve --root work/demo
+python -m processing serve --root work/demo
+python -m analytics serve --root work/demo
+python -m flywheel serve --root work/demo
+```
+
+서비스가 시작되면 다섯 번째 터미널에서 동일한 환경을 설정하고 주행 데이터를 발행합니다.
+
+```bash
+python -m simulation stream --config fixtures/v1/baseline/raw/metadata.json --root work/demo --rate 2
+```
+
+`--rate 2`는 실제 발행 속도를 늦춰 경보 변화를 관찰하기 위한 옵션입니다. 시뮬레이션 시간 기준 차량 상태와 제어 명령은 10 Hz, RGB 참조는 2 Hz입니다. 합성 이미지는 1×1 테스트 PNG입니다.
+
+Flywheel이 기준 주행을 마감하고 `work/demo/requests/<request_id>`에 요청을 만들면 해당 ID로 재주행합니다.
+
+```bash
+python -m simulation replay --root work/demo --request-id REQUEST_ID --publish --rate 2
+```
+
+후보 주행 마감 후 `comparisons`와 `reports` 아래 결과를 확인합니다. 후보 재실행은 명시적으로 요청하는 방식입니다.
+
+| 서비스 | 접속 |
+|---|---|
+| Grafana 주행 | http://localhost:3000/d/robo404-live |
+| Grafana 운영 | http://localhost:3000/d/robo404-ops |
+| Prometheus | http://localhost:9090 |
+| MinIO 콘솔 | http://localhost:9001 |
+
+로그인 정보는 로컬 `.env`를 확인합니다. 서비스를 종료한 뒤 `docker compose down`을 실행하면 볼륨은 유지됩니다. 재시작 시 Kafka 체크포인트와 SQLite 상태를 함께 유지합니다. 새 실험 환경은 별도 작업 루트와 격리된 브로커로 시작합니다.
+
+## 4. 자율주행 로직과 CARLA
+
+### 영상 기반 제동 판단
+
+발표에 사용한 CARLA 공식 녹화 영상에서 YOLOX 차량 검출 결과와 화면 중앙 기준을 이용해 제동 요청을 계산합니다.
+
+```bash
+python -m pip install -r simulation/vision/requirements.txt
+sh simulation/vision/fetch.sh
+python -m simulation.vision.vision_brake --out work/vision --video
+```
+
+`decisions.csv`, 표시 영상 `analysis.mp4`, 주요 프레임 이미지가 생성됩니다. 해당 예제는 녹화 영상 판단 실험이며 차량 물리 제어는 아래 직선 정지 Agent가 담당합니다.
+
+### 실시간 CARLA 직선 정지 실험
+
+실제 CARLA 서버를 띄우고 호환 Python API를 설치합니다. `fixtures/v1/baseline/raw/metadata.json`을 `work/carla.json`에 복사한 뒤 source를 carla로 지정하고, 맵의 실제 도로에서 확인한 spawn 좌표와 yaw, 차량 blueprint를 입력합니다. 예제의 0 좌표는 실행할 수 없습니다. Runner만 월드 Tick을 관리해야 합니다.
+
+```bash
+python -m simulation stream --config work/carla.json --root work/demo --host 127.0.0.1 --port 2000
+```
+
+StopAgent는 남은 거리와 시작 거리 설정으로 제동 명령을 계산합니다. Collector는 프레임별 차량 상태, 명령, RGB를 별도 기록합니다. 서버 버전과 Git commit, run_id, seed 등이 metadata에 담깁니다. 실제 CARLA 환경은 GPU 서버에서 검증해야 합니다.
+
+## 5. 테스트
+
+```bash
 python -m unittest discover -v
-python -m tools.prepare --root work/inputs
+python -m tools.acceptance ingestion
+python -m tools.acceptance processing
+python -m tools.acceptance analytics
+python -m tools.acceptance flywheel
 ```
 
-`tools.prepare`는 파일 검증용 입력을 한 번 복사하고 기존 경로를 덮어쓰지 않는다. 실시간 통합 시연은 비어 있는 새 작업 루트에서 시작한다. 팀원 1~4는 구현 후 `python -m tools.acceptance processing`처럼 모듈명을 지정해 파일 결과도 검증한다. 미구현 함수는 Pending implementation으로 끝난다.
-
-각 담당자는 자기 모듈의 SPEC.md와 테스트를 기준으로 작업한다. 스키마를 변경할 때는 생산자와 소비자가 함께 예제·테스트를 갱신한다. 실측 원본, 비밀값, 로컬 실행 데이터는 커밋하지 않는다.
+각 파트별 상세 명령과 장애 대응은 위 모듈 링크를 참고합니다. 코드·계약·테스트는 Git으로 관리하며 비밀값, 원본 주행 데이터 및 모델 다운로드 파일은 커밋하지 않습니다.
