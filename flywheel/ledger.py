@@ -16,6 +16,9 @@ CREATE TABLE IF NOT EXISTS events (run TEXT, event TEXT, final INTEGER, revision
     first INTEGER, last INTEGER, peak REAL, PRIMARY KEY (run, event, final));
 CREATE TABLE IF NOT EXISTS alerts (run TEXT, code TEXT, topic TEXT, frame INTEGER,
     PRIMARY KEY (run, code, topic, frame));
+CREATE TABLE IF NOT EXISTS inputs (topic TEXT, part INTEGER, next INTEGER, PRIMARY KEY (topic, part));
+CREATE TABLE IF NOT EXISTS rejected (topic TEXT, part INTEGER, position INTEGER, reason TEXT,
+    PRIMARY KEY (topic, part, position));
 """
 MAX_WAIT = 30
 
@@ -37,16 +40,26 @@ class Ledger:
             self.db.close()
 
     def receive(self, records):
-        """Store (topic, key, value) records. Return the affected runs and the rejected count."""
+        """Store (topic, key, value) records. Return the affected runs and the rejected count.
+
+        Kafka records also carry (partition, offset, next offset). Those coordinates are saved in the same
+        transaction, so a rejected message can be found again in its topic.
+        """
         touched, rejected = {}, 0
         with self.lock:
             self.db.execute("BEGIN IMMEDIATE")
             try:
-                for topic, key, value in records:
+                for topic, key, value, *where in records:
+                    if where:
+                        self.db.execute("INSERT INTO inputs VALUES (?,?,?) ON CONFLICT DO UPDATE SET "
+                                        "next = excluded.next", (topic, where[0], where[2]))
                     try:
                         row = parse(topic, key, value)
-                    except (ValueError, RecursionError):
+                    except (ValueError, RecursionError) as error:
                         rejected += 1
+                        if where:
+                            self.db.execute("INSERT OR REPLACE INTO rejected VALUES (?,?,?,?)",
+                                            (topic, where[0], where[1], str(error)[:300]))
                         continue
                     touched[row["run_id"]] = True
                     self.db.execute("INSERT OR IGNORE INTO runs (run, seen) VALUES (?, "
